@@ -1,8 +1,6 @@
-require('newrelic');
 const express = require('express');
 const cors = require('cors');
 const { createClient } = require('redis');
-const { register, metricsMiddleware } = require('./metrics');
 
 const SERVICE = 'cart';
 
@@ -36,7 +34,7 @@ const app = express();
 
 let reqSeq = 0;
 function requestLogger(req, res, next) {
-    if (req.path === '/metrics' || req.path === '/health') return next();
+    if (req.path === '/health') return next();
     const reqId = req.headers['x-request-id'] || `${process.pid}-${++reqSeq}`;
     req.reqId = reqId;
     res.setHeader('x-request-id', reqId);
@@ -58,7 +56,6 @@ function requestLogger(req, res, next) {
 app.use(cors());
 app.use(express.json());
 app.use(requestLogger);
-app.use(metricsMiddleware);
 
 const REDIS_HOST = process.env.REDIS_HOST || 'redis';
 const CATALOGUE_URL = process.env.CATALOGUE_URL || 'http://catalogue:8002';
@@ -119,11 +116,6 @@ async function saveCart(userId, cart) {
 
 app.get('/health', (req, res) => {
     res.json({ status: 'OK', service: SERVICE });
-});
-
-app.get('/metrics', async (req, res) => {
-    res.set('Content-Type', register.contentType);
-    res.end(await register.metrics());
 });
 
 app.get('/cart/:userId', async (req, res) => {
@@ -225,35 +217,27 @@ app.delete('/cart/:userId', async (req, res) => {
     }
 });
 
-let server;
-const LISTEN_BACKLOG = parseInt(process.env.LISTEN_BACKLOG || '2048', 10);
-connectRedis().then(() => {
-    server = app.listen(PORT, LISTEN_BACKLOG, () => {
-        log('info', 'server.listen', { port: PORT, pid: process.pid, backlog: LISTEN_BACKLOG });
-    });
-    server.keepAliveTimeout = 65000;
-    server.headersTimeout = 70000;
-}).catch((err) => {
-    log('error', 'server.startup.failed', { error: err.message });
-    process.exit(1);
-});
+async function start() {
+    try {
+        await connectRedis();
+        const server = app.listen(PORT, () => {
+            log('info', 'server.started', { port: PORT });
+        });
 
-function shutdown(signal) {
-    log('warn', 'server.shutdown.start', { signal });
-    if (!server) return process.exit(0);
-    server.close(async (err) => {
-        await closeRedisPool();
-        log(err ? 'error' : 'info', 'server.shutdown.done', { signal, error: err && err.message });
-        process.exit(err ? 1 : 0);
-    });
-    setTimeout(() => {
-        log('error', 'server.shutdown.forced', { signal });
+        const shutdown = async () => {
+            log('info', 'server.shutting_down');
+            server.close(async () => {
+                await closeRedisPool();
+                process.exit(0);
+            });
+        };
+
+        process.on('SIGTERM', shutdown);
+        process.on('SIGINT', shutdown);
+    } catch (err) {
+        log('error', 'server.start.failed', { error: err.message });
         process.exit(1);
-    }, 25000).unref();
+    }
 }
-process.on('SIGTERM', () => shutdown('SIGTERM'));
-process.on('SIGINT', () => shutdown('SIGINT'));
-process.on('uncaughtException', (err) => log('error', 'uncaughtException', { error: err.message, stack: err.stack }));
-process.on('unhandledRejection', (reason) => log('error', 'unhandledRejection', { reason: String(reason) }));
 
-//////
+start();
