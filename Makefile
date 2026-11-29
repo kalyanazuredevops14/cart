@@ -7,11 +7,8 @@ run:
 	REDIS_HOST=localhost CATALOGUE_URL=http://localhost:8002 node server.js
 
 docker-build:
-	env
-	docker build -t raghudevopsb89.azurecr.io/roboshop-cart:${GITHUB_SHA} .
-
-docker-push:
-	docker push raghudevopsb89.azurecr.io/roboshop-cart:${GITHUB_SHA}
-
+	docker build -t kaldevops14.azurecr.io/roboshop-cart .
+	docker push kaldevops14.azurecr.io/roboshop-cart
+	
 clean:
 	rm -rf node_modules
