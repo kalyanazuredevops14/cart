@@ -26,5 +26,3 @@ jobs:
     runs-on: self-hosted
     steps:
       - run: make docker-push
-
-#
