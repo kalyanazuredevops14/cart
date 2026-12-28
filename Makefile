@@ -8,6 +8,8 @@ run:
 
 docker-build:
 	docker build -t kaldevops14.azurecr.io/roboshop-cart .
+	
+docker-push:
 	docker push kaldevops14.azurecr.io/roboshop-cart
 	
 clean:
