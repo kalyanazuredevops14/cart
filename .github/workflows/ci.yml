@@ -1,5 +1,5 @@
-name: CI Pipeline
-run-name: CI Pipeline
+name: Cart CI Pipeline
+run-name: Cart CI Pipeline
 on: [push]
 
 jobs:
